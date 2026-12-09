@@ -6,6 +6,16 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5174"];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("web-client", policy => policy
+        .WithOrigins(allowedOrigins)
+        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+        .WithHeaders("Authorization", "Content-Type", "X-Requested-With")
+        .SetPreflightMaxAge(TimeSpan.FromHours(1)));
+});
 var mysqlConnection = builder.Configuration.GetConnectionString("LeadOrbit");
 if (string.IsNullOrWhiteSpace(mysqlConnection))
 {
@@ -36,6 +46,14 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(10),
             QueueLimit = 0
         }));
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0
+        }));
     options.AddPolicy("quotation-email", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Items["user"] is UserContext user ? user.UserId.ToString() : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -50,6 +68,7 @@ var syncStore = app.Services.GetRequiredService<IMobileSyncStore>();
 if (syncStore.IsAvailable) await syncStore.InitializeAsync(app.Lifetime.ApplicationStopping);
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseCors("web-client");
 app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
@@ -90,7 +109,7 @@ auth.MapPost("/login", async (LoginRequest request, ISessionService sessions, Re
         return Results.Ok(registered is null ? sessions.Login(request) : sessions.Issue(registered));
     }
     catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
-});
+}).RequireRateLimiting("login");
 auth.MapPost("/register", async (RegisterRequest request, RegistrationService registrations, CancellationToken ct) =>
 {
     try { return Results.Accepted(value: await registrations.RegisterAsync(request, ct)); }
