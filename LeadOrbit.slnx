@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LeadOrbit.Api/LeadOrbit.Api.csproj" />
+    <Project Path="src/LeadOrbit.Application/LeadOrbit.Application.csproj" />
+    <Project Path="src/LeadOrbit.Domain/LeadOrbit.Domain.csproj" />
+    <Project Path="src/LeadOrbit.Infrastructure/LeadOrbit.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LeadOrbit.IntegrationTests/LeadOrbit.IntegrationTests.csproj" />
+    <Project Path="tests/LeadOrbit.UnitTests/LeadOrbit.UnitTests.csproj" />
+  </Folder>
+</Solution>

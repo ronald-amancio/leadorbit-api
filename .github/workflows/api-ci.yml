@@ -1,0 +1,19 @@
+name: API CI
+
+on:
+  push:
+    branches: [main, "feature/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore LeadOrbit.slnx
+      - run: dotnet build LeadOrbit.slnx --configuration Release --no-restore
+      - run: dotnet test LeadOrbit.slnx --configuration Release --no-build
